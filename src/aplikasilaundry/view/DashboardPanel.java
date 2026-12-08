@@ -1,5 +1,39 @@
 package aplikasilaundry.view;
 
+import aplikasilaundry.controller.DashboardController;
+import aplikasilaundry.model.RingkasanHariIni;
+import aplikasilaundry.model.TransaksiRingkas;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.GridLayout;
+import java.awt.RenderingHints;
+import java.awt.event.ActionListener;
+import java.awt.event.HierarchyEvent;
+import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.table.DefaultTableModel;
+
 /*
  * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
  * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JPanel.java to edit this template
@@ -16,6 +50,8 @@ public class DashboardPanel extends javax.swing.JPanel {
      */
     public DashboardPanel() {
         initComponents();
+        buildUI();
+        new DashboardController(this); // controller mendaftarkan listener-nya sendiri
     }
 
     /**
@@ -39,6 +75,237 @@ public class DashboardPanel extends javax.swing.JPanel {
         );
     }// </editor-fold>//GEN-END:initComponents
 
+
+    // ========================== TAMPILAN DASHBOARD ==========================
+    // Hanya tampilan: tidak ada query/logika bisnis di sini (lihat DashboardController).
+    // Ditulis di luar blok GEN-BEGIN/GEN-END agar Form Editor NetBeans tidak menimpanya.
+
+    private static final String[] URUTAN_STATUS = {"DITERIMA", "DICUCI", "SELESAI", "DIAMBIL"};
+    private static final int JUMLAH_HARI_GRAFIK = 7;
+
+    private final NumberFormat rupiah = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("id-ID"));
+
+    private boolean admin;
+    private JLabel lblTrxHariIni;
+    private JLabel lblPendapatanHariIni;
+    private final JLabel[] lblStatus = new JLabel[URUTAN_STATUS.length];
+    private JPanel kartuPendapatan;
+    private JPanel panelGrafik;
+    private BarChart grafik;
+    private DefaultTableModel modelTerbaru;
+    private JButton btnRefresh;
+
+    private JPanel buatKartu(String judul, JLabel nilai) {
+        JPanel kartu = new JPanel(new BorderLayout(0, 4));
+        kartu.setBackground(Color.WHITE);
+        kartu.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(210, 214, 222)),
+                BorderFactory.createEmptyBorder(10, 12, 10, 12)));
+        JLabel lblJudul = new JLabel(judul);
+        lblJudul.setForeground(new Color(102, 102, 102));
+        nilai.setFont(nilai.getFont().deriveFont(Font.BOLD, 18f));
+        kartu.add(lblJudul, BorderLayout.NORTH);
+        kartu.add(nilai, BorderLayout.CENTER);
+        return kartu;
+    }
+
+    private void buildUI() {
+        setLayout(new BorderLayout(8, 8));
+        setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+
+        // ---- Baris 1: transaksi & pendapatan hari ini ----
+        lblTrxHariIni = new JLabel("0");
+        lblPendapatanHariIni = new JLabel(rupiah.format(0));
+        JPanel kartuTrx = buatKartu("Transaksi Hari Ini", lblTrxHariIni);
+        kartuPendapatan = buatKartu("Pendapatan Hari Ini", lblPendapatanHariIni);
+
+        JPanel baris1 = new JPanel(new GridBagLayout()); // komponen tak terlihat dilewati
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.fill = GridBagConstraints.BOTH;
+        gbc.weightx = 1;
+        gbc.insets = new java.awt.Insets(0, 0, 0, 8);
+        baris1.add(kartuTrx, gbc);
+        gbc.insets = new java.awt.Insets(0, 0, 0, 0);
+        baris1.add(kartuPendapatan, gbc);
+
+        // ---- Baris 2: jumlah cucian per status ----
+        JPanel baris2 = new JPanel(new GridLayout(1, URUTAN_STATUS.length, 8, 8));
+        for (int i = 0; i < URUTAN_STATUS.length; i++) {
+            lblStatus[i] = new JLabel("0");
+            baris2.add(buatKartu(URUTAN_STATUS[i], lblStatus[i]));
+        }
+
+        JPanel ringkasan = new JPanel(new GridLayout(2, 1, 8, 8));
+        ringkasan.add(baris1);
+        ringkasan.add(baris2);
+        ringkasan.setPreferredSize(new Dimension(0, 150));
+
+        // ---- Grafik pendapatan (Admin) ----
+        grafik = new BarChart();
+        panelGrafik = new JPanel(new BorderLayout());
+        panelGrafik.setBorder(BorderFactory.createTitledBorder(
+                "Pendapatan " + JUMLAH_HARI_GRAFIK + " Hari Terakhir"));
+        panelGrafik.add(grafik, BorderLayout.CENTER);
+        panelGrafik.setPreferredSize(new Dimension(0, 210));
+
+        // ---- Transaksi terbaru ----
+        modelTerbaru = new DefaultTableModel() {
+            @Override
+            public boolean isCellEditable(int r, int c) {
+                return false;
+            }
+        };
+        JTable tblTerbaru = new JTable(modelTerbaru);
+        btnRefresh = new JButton("Muat Ulang");
+        JPanel aksi = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        aksi.add(btnRefresh);
+
+        JPanel panelTerbaru = new JPanel(new BorderLayout(4, 4));
+        panelTerbaru.setBorder(BorderFactory.createTitledBorder("Transaksi Terbaru"));
+        panelTerbaru.add(new JScrollPane(tblTerbaru), BorderLayout.CENTER);
+        panelTerbaru.add(aksi, BorderLayout.SOUTH);
+
+        JPanel tengah = new JPanel(new BorderLayout(8, 8));
+        tengah.add(panelGrafik, BorderLayout.NORTH); // diabaikan layout saat disembunyikan
+        tengah.add(panelTerbaru, BorderLayout.CENTER);
+
+        add(ringkasan, BorderLayout.NORTH);
+        add(tengah, BorderLayout.CENTER);
+    }
+
+    // ---------------------------- Dipakai controller ----------------------------
+
+    /** Dipanggil setiap panel ini tampil (jendela dibuka / pindah dari menu lain). */
+    public void addTampilListener(Runnable aksi) {
+        addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
+                aksi.run();
+            }
+        });
+    }
+
+    public void addRefreshListener(ActionListener l) {
+        btnRefresh.addActionListener(l);
+    }
+
+    /** Admin melihat pendapatan (kartu, grafik, kolom Total); selain itu disembunyikan. */
+    public void setAdmin(boolean admin) {
+        this.admin = admin;
+        kartuPendapatan.setVisible(admin);
+        panelGrafik.setVisible(admin);
+        revalidate();
+        repaint();
+    }
+
+    public void setRingkasanHariIni(RingkasanHariIni r) {
+        lblTrxHariIni.setText(String.valueOf(r.getJumlahTransaksi()));
+        lblPendapatanHariIni.setText(admin ? rupiah.format(r.getPendapatan()) : "-");
+    }
+
+    public void setJumlahPerStatus(Map<String, Integer> jumlah) {
+        for (int i = 0; i < URUTAN_STATUS.length; i++) {
+            lblStatus[i].setText(String.valueOf(jumlah.getOrDefault(URUTAN_STATUS[i], 0)));
+        }
+    }
+
+    public void setTransaksiTerbaru(List<TransaksiRingkas> daftar) {
+        if (admin) {
+            modelTerbaru.setColumnIdentifiers(
+                    new Object[]{"ID", "Tanggal Masuk", "Pelanggan", "Status", "Total"});
+        } else {
+            modelTerbaru.setColumnIdentifiers(
+                    new Object[]{"ID", "Tanggal Masuk", "Pelanggan", "Status"});
+        }
+        modelTerbaru.setRowCount(0);
+        for (TransaksiRingkas t : daftar) {
+            List<Object> baris = new ArrayList<>();
+            baris.add(t.getId());
+            baris.add(t.getTanggalMasuk());
+            baris.add(t.getNamaPelanggan());
+            baris.add(t.getStatus());
+            if (admin) {
+                baris.add(rupiah.format(t.getTotal()));
+            }
+            modelTerbaru.addRow(baris.toArray());
+        }
+    }
+
+    public void setGrafik(List<LocalDate> tanggal, List<BigDecimal> nilai) {
+        grafik.setData(tanggal, nilai);
+    }
+
+    public void tampilError(String pesan) {
+        JOptionPane.showMessageDialog(this, pesan, "Error database", JOptionPane.ERROR_MESSAGE);
+    }
+
+    /** Diagram batang sederhana (tanpa library tambahan). */
+    private static class BarChart extends JPanel {
+        private static final DateTimeFormatter FORMAT_TGL = DateTimeFormatter.ofPattern("dd/MM");
+        private List<LocalDate> tanggal = new ArrayList<>();
+        private List<BigDecimal> nilai = new ArrayList<>();
+
+        BarChart() {
+            setBackground(Color.WHITE);
+        }
+
+        void setData(List<LocalDate> tanggal, List<BigDecimal> nilai) {
+            this.tanggal = tanggal;
+            this.nilai = nilai;
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            int n = nilai.size();
+            if (n == 0) {
+                return;
+            }
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            FontMetrics fm = g2.getFontMetrics();
+            int kiri = 16, kanan = 16, atas = fm.getHeight() + 8, bawah = fm.getHeight() + 8;
+            int lebar = getWidth() - kiri - kanan;
+            int tinggi = getHeight() - atas - bawah;
+            if (lebar <= 0 || tinggi <= 0) {
+                g2.dispose();
+                return;
+            }
+
+            BigDecimal maks = BigDecimal.ONE;
+            for (BigDecimal v : nilai) {
+                if (v.compareTo(maks) > 0) {
+                    maks = v;
+                }
+            }
+
+            int slot = lebar / n;
+            int lebarBatang = Math.max(8, slot * 2 / 3);
+            int dasar = atas + tinggi;
+            g2.setColor(new Color(190, 194, 202));
+            g2.drawLine(kiri, dasar, kiri + lebar, dasar);
+
+            for (int i = 0; i < n; i++) {
+                int tinggiBatang = nilai.get(i).multiply(BigDecimal.valueOf(tinggi))
+                        .divide(maks, 0, java.math.RoundingMode.HALF_UP).intValue();
+                int x = kiri + i * slot + (slot - lebarBatang) / 2;
+                g2.setColor(new Color(58, 65, 82));
+                g2.fillRect(x, dasar - tinggiBatang, lebarBatang, tinggiBatang);
+
+                String label = tanggal.get(i).format(FORMAT_TGL);
+                g2.setColor(new Color(102, 102, 102));
+                g2.drawString(label, x + (lebarBatang - fm.stringWidth(label)) / 2,
+                        dasar + fm.getAscent() + 4);
+
+                if (nilai.get(i).signum() > 0) {
+                    String teks = String.format(Locale.forLanguageTag("id-ID"), "%,.0f", nilai.get(i));
+                    g2.drawString(teks, x + (lebarBatang - fm.stringWidth(teks)) / 2,
+                            dasar - tinggiBatang - 4);
+                }
+            }
+            g2.dispose();
+        }
+    }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     // End of variables declaration//GEN-END:variables

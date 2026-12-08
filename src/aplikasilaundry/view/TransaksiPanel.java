@@ -4,6 +4,37 @@
  */
 package aplikasilaundry.view;
 
+import aplikasilaundry.controller.TransaksiController;
+import aplikasilaundry.model.ItemCucian;
+import aplikasilaundry.model.JenisCucian;
+import aplikasilaundry.model.Pelanggan;
+import aplikasilaundry.model.TransaksiRingkas;
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.FlowLayout;
+import java.awt.GridLayout;
+import java.awt.event.ActionListener;
+import java.awt.event.HierarchyEvent;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.text.NumberFormat;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import javax.swing.BorderFactory;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JSpinner;
+import javax.swing.JTable;
+import javax.swing.SpinnerNumberModel;
+import javax.swing.table.DefaultTableModel;
+
 /**
  *
  * @author kawal
@@ -15,6 +46,8 @@ public class TransaksiPanel extends javax.swing.JPanel {
      */
     public TransaksiPanel() {
         initComponents();
+        buildUI();
+        new TransaksiController(this); // controller mendaftarkan listener-nya sendiri
     }
 
     /**
@@ -38,6 +71,261 @@ public class TransaksiPanel extends javax.swing.JPanel {
         );
     }// </editor-fold>//GEN-END:initComponents
 
+
+    // ========================== TAMPILAN TRANSAKSI ==========================
+    // Hanya tampilan: tidak ada query/logika bisnis di sini (lihat TransaksiController).
+    // Ditulis di luar blok GEN-BEGIN/GEN-END agar Form Editor NetBeans tidak menimpanya.
+
+    private final NumberFormat rupiah = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("id-ID"));
+
+    private JComboBox<Pelanggan> cmbPelanggan;
+    private JComboBox<JenisCucian> cmbJenis;
+    private JSpinner spnBerat;
+    private JButton btnTambah;
+    private JButton btnHapus;
+    private JButton btnSimpan;
+    private JButton btnStatus;
+    private JButton btnRefresh;
+    private DefaultTableModel modelKeranjang;
+    private JTable tblKeranjang;
+    private DefaultTableModel modelRiwayat;
+    private JTable tblRiwayat;
+    private List<TransaksiRingkas> dataRiwayat = new ArrayList<>();
+    private JLabel lblSubtotal;
+    private JLabel lblDiskon;
+    private JLabel lblTotal;
+    private boolean memuat; // true saat combo box diisi ulang, agar listener tidak terpicu
+
+    private void buildUI() {
+        setLayout(new BorderLayout(8, 8));
+        setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+
+        // ---- Form input ----
+        JPanel form = new JPanel(new GridLayout(2, 1));
+        JPanel barisPelanggan = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        JPanel barisJenis = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        cmbPelanggan = new JComboBox<>();
+        cmbPelanggan.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                                                          boolean selected, boolean focus) {
+                Pelanggan p = (Pelanggan) value;
+                return super.getListCellRendererComponent(list,
+                        p == null ? "" : p.getNama() + " (" + p.getNoHp() + ")", index, selected, focus);
+            }
+        });
+        cmbJenis = new JComboBox<>();
+        cmbJenis.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                                                          boolean selected, boolean focus) {
+                JenisCucian j = (JenisCucian) value;
+                return super.getListCellRendererComponent(list,
+                        j == null ? "" : j.getNama() + " - " + rupiah.format(j.getHargaPerKg()) + "/kg",
+                        index, selected, focus);
+            }
+        });
+        spnBerat = new JSpinner(new SpinnerNumberModel(1.0, 0.1, 999.0, 0.5));
+        btnTambah = new JButton("Tambah");
+        btnHapus = new JButton("Hapus Item");
+        barisPelanggan.add(new JLabel("Pelanggan:"));
+        barisPelanggan.add(cmbPelanggan);
+        barisJenis.add(new JLabel("Jenis:"));
+        barisJenis.add(cmbJenis);
+        barisJenis.add(new JLabel("Berat (kg):"));
+        barisJenis.add(spnBerat);
+        barisJenis.add(btnTambah);
+        barisJenis.add(btnHapus);
+        form.add(barisPelanggan);
+        form.add(barisJenis);
+
+        // ---- Keranjang ----
+        modelKeranjang = new DefaultTableModel(
+                new Object[]{"Jenis", "Berat (kg)", "Harga/kg", "Subtotal"}, 0) {
+            @Override
+            public boolean isCellEditable(int r, int c) {
+                return false;
+            }
+        };
+        tblKeranjang = new JTable(modelKeranjang);
+        JScrollPane spKeranjang = new JScrollPane(tblKeranjang);
+        spKeranjang.setPreferredSize(new java.awt.Dimension(0, 150));
+
+        // ---- Ringkasan + simpan ----
+        lblSubtotal = new JLabel("Subtotal: " + rupiah.format(0));
+        lblDiskon = new JLabel("Diskon: 0%");
+        lblTotal = new JLabel("Total: " + rupiah.format(0));
+        lblTotal.setFont(lblTotal.getFont().deriveFont(java.awt.Font.BOLD));
+        btnSimpan = new JButton("Simpan Transaksi");
+        JPanel ringkasan = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 4));
+        ringkasan.add(lblSubtotal);
+        ringkasan.add(lblDiskon);
+        ringkasan.add(lblTotal);
+        ringkasan.add(btnSimpan);
+
+        JPanel atas = new JPanel(new BorderLayout(4, 4));
+        atas.add(form, BorderLayout.NORTH);
+        atas.add(spKeranjang, BorderLayout.CENTER);
+        atas.add(ringkasan, BorderLayout.SOUTH);
+
+        // ---- Riwayat ----
+        modelRiwayat = new DefaultTableModel(
+                new Object[]{"ID", "Tanggal Masuk", "Pelanggan", "Status", "Total"}, 0) {
+            @Override
+            public boolean isCellEditable(int r, int c) {
+                return false;
+            }
+        };
+        tblRiwayat = new JTable(modelRiwayat);
+        JScrollPane spRiwayat = new JScrollPane(tblRiwayat);
+        btnStatus = new JButton("Ubah Status ke Tahap Berikutnya");
+        btnRefresh = new JButton("Muat Ulang");
+        JPanel aksiRiwayat = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        aksiRiwayat.add(btnStatus);
+        aksiRiwayat.add(btnRefresh);
+
+        JPanel bawah = new JPanel(new BorderLayout(4, 4));
+        bawah.setBorder(BorderFactory.createTitledBorder("Riwayat Transaksi"));
+        bawah.add(spRiwayat, BorderLayout.CENTER);
+        bawah.add(aksiRiwayat, BorderLayout.SOUTH);
+
+        add(atas, BorderLayout.NORTH);
+        add(bawah, BorderLayout.CENTER);
+    }
+
+    // ---------------------------- Listener (dipasang controller) ----------------------------
+
+    /** Dipanggil setiap panel ini tampil (jendela dibuka / pindah dari menu lain). */
+    public void addTampilListener(Runnable aksi) {
+        addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
+                aksi.run();
+            }
+        });
+    }
+
+    public void addTambahListener(ActionListener l) {
+        btnTambah.addActionListener(l);
+    }
+
+    public void addHapusListener(ActionListener l) {
+        btnHapus.addActionListener(l);
+    }
+
+    public void addSimpanListener(ActionListener l) {
+        btnSimpan.addActionListener(l);
+    }
+
+    public void addStatusListener(ActionListener l) {
+        btnStatus.addActionListener(l);
+    }
+
+    public void addRefreshListener(ActionListener l) {
+        btnRefresh.addActionListener(l);
+    }
+
+    public void addPelangganChangeListener(ActionListener l) {
+        cmbPelanggan.addActionListener(e -> {
+            if (!memuat) {
+                l.actionPerformed(e);
+            }
+        });
+    }
+
+    // ---------------------------- Input dari user ----------------------------
+
+    public Pelanggan getPelangganDipilih() {
+        return (Pelanggan) cmbPelanggan.getSelectedItem();
+    }
+
+    public JenisCucian getJenisDipilih() {
+        return (JenisCucian) cmbJenis.getSelectedItem();
+    }
+
+    public BigDecimal getBerat() {
+        return BigDecimal.valueOf(((Number) spnBerat.getValue()).doubleValue())
+                .setScale(2, RoundingMode.HALF_UP);
+    }
+
+    public int getIndeksKeranjangTerpilih() {
+        return tblKeranjang.getSelectedRow();
+    }
+
+    /** @return transaksi yang dipilih di riwayat, atau null bila tidak ada yang dipilih */
+    public TransaksiRingkas getRiwayatTerpilih() {
+        int row = tblRiwayat.getSelectedRow();
+        return row >= 0 && row < dataRiwayat.size() ? dataRiwayat.get(row) : null;
+    }
+
+    // ---------------------------- Tampilkan data ----------------------------
+
+    public void setDaftarPelanggan(List<Pelanggan> daftar) {
+        Pelanggan lama = getPelangganDipilih();
+        memuat = true;
+        try {
+            cmbPelanggan.removeAllItems();
+            for (Pelanggan p : daftar) {
+                cmbPelanggan.addItem(p);
+                if (lama != null && p.getId() == lama.getId()) {
+                    cmbPelanggan.setSelectedItem(p); // pilihan sebelumnya dipertahankan
+                }
+            }
+        } finally {
+            memuat = false;
+        }
+    }
+
+    public void setDaftarJenis(List<JenisCucian> daftar) {
+        JenisCucian lama = getJenisDipilih();
+        cmbJenis.removeAllItems();
+        for (JenisCucian j : daftar) {
+            cmbJenis.addItem(j);
+            if (lama != null && j.getId() == lama.getId()) {
+                cmbJenis.setSelectedItem(j);
+            }
+        }
+    }
+
+    public void setKeranjang(List<ItemCucian> items) {
+        modelKeranjang.setRowCount(0);
+        for (ItemCucian i : items) {
+            modelKeranjang.addRow(new Object[]{
+                i.getJenis().getNama(), i.getBeratKg(),
+                rupiah.format(i.getJenis().getHargaPerKg()), rupiah.format(i.getSubtotal())
+            });
+        }
+    }
+
+    public void setRingkasan(BigDecimal subtotal, int persenDiskon, BigDecimal total) {
+        lblSubtotal.setText("Subtotal: " + rupiah.format(subtotal));
+        lblDiskon.setText("Diskon: " + persenDiskon + "%");
+        lblTotal.setText("Total: " + rupiah.format(total));
+    }
+
+    public void setRiwayat(List<TransaksiRingkas> daftar) {
+        dataRiwayat = new ArrayList<>(daftar);
+        modelRiwayat.setRowCount(0);
+        for (TransaksiRingkas t : daftar) {
+            modelRiwayat.addRow(new Object[]{
+                t.getId(), t.getTanggalMasuk(), t.getNamaPelanggan(), t.getStatus(),
+                rupiah.format(t.getTotal())
+            });
+        }
+    }
+
+    // ---------------------------- Pesan ----------------------------
+
+    public void tampilPesan(String pesan) {
+        JOptionPane.showMessageDialog(this, pesan);
+    }
+
+    public void tampilTransaksiTersimpan(int idTransaksi, BigDecimal total) {
+        tampilPesan("Transaksi #" + idTransaksi + " tersimpan. Total: " + rupiah.format(total));
+    }
+
+    public void tampilError(String pesan) {
+        JOptionPane.showMessageDialog(this, pesan, "Error database", JOptionPane.ERROR_MESSAGE);
+    }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     // End of variables declaration//GEN-END:variables
