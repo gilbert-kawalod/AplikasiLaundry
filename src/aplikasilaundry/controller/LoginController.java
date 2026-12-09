@@ -21,6 +21,7 @@ public class LoginController {
     public LoginController(LoginFrame view) {
         this.view = view;
         view.addLoginListener(e -> login());
+        
     }
 
     private void login() {
@@ -32,6 +33,7 @@ public class LoginController {
             }
             mainframe utama = new mainframe();
             utama.setUser(user);
+            utama.addKeluarListener(e -> logout(utama));
             utama.setLocationRelativeTo(null);
             utama.setVisible(true);
             view.dispose();
@@ -39,4 +41,17 @@ public class LoginController {
             JOptionPane.showMessageDialog(view, "Error database: " + ex.getMessage());
         }
     }
+    
+    private void logout(mainframe utama) {
+    int jawab = JOptionPane.showConfirmDialog(utama, "Keluar dari aplikasi?",
+            "Confirm", JOptionPane.YES_NO_OPTION);
+
+    if (jawab == JOptionPane.YES_OPTION) {
+        LoginFrame login = new LoginFrame();
+        new LoginController(login);
+        login.setLocationRelativeTo(null);
+        login.setVisible(true);
+        utama.dispose();
+    }
+}
 }

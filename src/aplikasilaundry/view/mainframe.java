@@ -38,6 +38,9 @@ public class mainframe extends javax.swing.JFrame {
     this.user = user; // id-nya dipakai saat simpan transaksi
     btnPengaturan.setVisible("ADMIN".equals(user.getRole()));
     }
+    public void addKeluarListener(java.awt.event.ActionListener listener) {
+    btnKeluar.addActionListener(listener);
+    }
 
     /**
      * This method is called from within the constructor to initialize the form.
@@ -51,6 +54,7 @@ public class mainframe extends javax.swing.JFrame {
         btnDashboard = new javax.swing.JButton();
         btnTransaksi = new javax.swing.JButton();
         btnPengaturan = new javax.swing.JButton();
+        btnKeluar = new javax.swing.JButton();
         contentPanel = new javax.swing.JPanel();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
@@ -77,6 +81,12 @@ public class mainframe extends javax.swing.JFrame {
         btnPengaturan.setFocusPainted(false);
         btnPengaturan.addActionListener(this::btnPengaturanActionPerformed);
 
+        btnKeluar.setBackground(new java.awt.Color(58, 65, 82));
+        btnKeluar.setForeground(new java.awt.Color(255, 255, 255));
+        btnKeluar.setText("Keluar");
+        btnKeluar.setFocusPainted(false);
+        btnKeluar.addActionListener(this::btnKeluarActionPerformed);
+
         javax.swing.GroupLayout sidebarPanelLayout = new javax.swing.GroupLayout(sidebarPanel);
         sidebarPanel.setLayout(sidebarPanelLayout);
         sidebarPanelLayout.setHorizontalGroup(
@@ -86,7 +96,8 @@ public class mainframe extends javax.swing.JFrame {
                 .addGroup(sidebarPanelLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(btnDashboard, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(btnTransaksi, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(btnPengaturan, javax.swing.GroupLayout.DEFAULT_SIZE, 131, Short.MAX_VALUE))
+                    .addComponent(btnPengaturan, javax.swing.GroupLayout.DEFAULT_SIZE, 131, Short.MAX_VALUE)
+                    .addComponent(btnKeluar, javax.swing.GroupLayout.Alignment.TRAILING, javax.swing.GroupLayout.DEFAULT_SIZE, 131, Short.MAX_VALUE))
                 .addContainerGap())
         );
         sidebarPanelLayout.setVerticalGroup(
@@ -98,7 +109,9 @@ public class mainframe extends javax.swing.JFrame {
                 .addComponent(btnTransaksi, javax.swing.GroupLayout.PREFERRED_SIZE, 40, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(btnPengaturan, javax.swing.GroupLayout.PREFERRED_SIZE, 40, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                .addComponent(btnKeluar, javax.swing.GroupLayout.PREFERRED_SIZE, 40, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addGap(14, 14, 14))
         );
 
         contentPanel.setBackground(new java.awt.Color(255, 255, 255));
@@ -138,6 +151,10 @@ public class mainframe extends javax.swing.JFrame {
         showPage("pengaturan");
     }//GEN-LAST:event_btnPengaturanActionPerformed
 
+    private void btnKeluarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnKeluarActionPerformed
+        
+    }//GEN-LAST:event_btnKeluarActionPerformed
+
     /**
      * @param args the command line arguments
      */
@@ -165,6 +182,7 @@ public class mainframe extends javax.swing.JFrame {
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton btnDashboard;
+    private javax.swing.JButton btnKeluar;
     private javax.swing.JButton btnPengaturan;
     private javax.swing.JButton btnTransaksi;
     private javax.swing.JPanel contentPanel;
