@@ -32,6 +32,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
 import javax.swing.JTable;
+import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.table.DefaultTableModel;
 
@@ -80,10 +81,13 @@ public class TransaksiPanel extends javax.swing.JPanel {
 
     private JComboBox<Pelanggan> cmbPelanggan;
     private JComboBox<JenisCucian> cmbJenis;
+    private JTextField txtCariNoHp;
     private JSpinner spnBerat;
     private JButton btnTambah;
     private JButton btnHapus;
     private JButton btnSimpan;
+    private JButton btnPelangganBaru;
+    private JButton btnCariPelanggan;
     private JButton btnStatus;
     private JButton btnRefresh;
     private DefaultTableModel modelKeranjang;
@@ -101,8 +105,9 @@ public class TransaksiPanel extends javax.swing.JPanel {
         setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 
         // ---- Form input ----
-        JPanel form = new JPanel(new GridLayout(2, 1));
+        JPanel form = new JPanel(new GridLayout(3, 1));
         JPanel barisPelanggan = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        JPanel barisCariPelanggan = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
         JPanel barisJenis = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
         cmbPelanggan = new JComboBox<>();
         cmbPelanggan.setRenderer(new DefaultListCellRenderer() {
@@ -114,6 +119,9 @@ public class TransaksiPanel extends javax.swing.JPanel {
                         p == null ? "" : p.getNama() + " (" + p.getNoHp() + ")", index, selected, focus);
             }
         });
+        btnPelangganBaru = new JButton("Daftar Pelanggan Baru");
+        txtCariNoHp = new JTextField(15);
+        btnCariPelanggan = new JButton("Cari");
         cmbJenis = new JComboBox<>();
         cmbJenis.setRenderer(new DefaultListCellRenderer() {
             @Override
@@ -130,6 +138,10 @@ public class TransaksiPanel extends javax.swing.JPanel {
         btnHapus = new JButton("Hapus Item");
         barisPelanggan.add(new JLabel("Pelanggan:"));
         barisPelanggan.add(cmbPelanggan);
+        barisPelanggan.add(btnPelangganBaru);
+        barisCariPelanggan.add(new JLabel("Cari nomor HP:"));
+        barisCariPelanggan.add(txtCariNoHp);
+        barisCariPelanggan.add(btnCariPelanggan);
         barisJenis.add(new JLabel("Jenis:"));
         barisJenis.add(cmbJenis);
         barisJenis.add(new JLabel("Berat (kg):"));
@@ -137,6 +149,7 @@ public class TransaksiPanel extends javax.swing.JPanel {
         barisJenis.add(btnTambah);
         barisJenis.add(btnHapus);
         form.add(barisPelanggan);
+        form.add(barisCariPelanggan);
         form.add(barisJenis);
 
         // ---- Keranjang ----
@@ -232,10 +245,57 @@ public class TransaksiPanel extends javax.swing.JPanel {
         });
     }
 
+    public void addPelangganBaruListener(ActionListener l) {
+        btnPelangganBaru.addActionListener(l);
+    }
+
+    public void addCariPelangganListener(ActionListener l) {
+        btnCariPelanggan.addActionListener(l);
+    }
+
     // ---------------------------- Input dari user ----------------------------
 
     public Pelanggan getPelangganDipilih() {
         return (Pelanggan) cmbPelanggan.getSelectedItem();
+    }
+
+    public String getNoHpDicari() {
+        return txtCariNoHp.getText();
+    }
+
+    public String[] inputDataPelangganBaru() {
+        JTextField txtNama = new JTextField(20);
+        JTextField txtNoHp = new JTextField(20);
+        JTextField txtAlamat = new JTextField(20);
+        JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
+        form.add(new JLabel("Nama:"));
+        form.add(txtNama);
+        form.add(new JLabel("Nomor HP:"));
+        form.add(txtNoHp);
+        form.add(new JLabel("Alamat:"));
+        form.add(txtAlamat);
+
+        int pilihan = JOptionPane.showConfirmDialog(this, form, "Daftar Pelanggan Baru",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (pilihan != JOptionPane.OK_OPTION) {
+            return null;
+        }
+        return new String[]{txtNama.getText(), txtNoHp.getText(), txtAlamat.getText()};
+    }
+
+    public void tambahPelanggan(Pelanggan pelanggan) {
+        cmbPelanggan.addItem(pelanggan);
+        cmbPelanggan.setSelectedItem(pelanggan);
+    }
+
+    public void pilihPelanggan(Pelanggan pelanggan) {
+        for (int i = 0; i < cmbPelanggan.getItemCount(); i++) {
+            Pelanggan terdaftar = cmbPelanggan.getItemAt(i);
+            if (terdaftar.getId() == pelanggan.getId()) {
+                cmbPelanggan.setSelectedItem(terdaftar);
+                return;
+            }
+        }
     }
 
     public JenisCucian getJenisDipilih() {

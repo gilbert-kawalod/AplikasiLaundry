@@ -38,6 +38,8 @@ public class TransaksiController {
         view.addStatusListener(e -> ubahStatus());
         view.addRefreshListener(e -> muatRiwayat());
         view.addPelangganChangeListener(e -> hitungTotal());
+        view.addPelangganBaruListener(e -> daftarPelangganBaru());
+        view.addCariPelangganListener(e -> cariPelanggan());
     }
 
     // ---------------------------- Muat data ----------------------------
@@ -58,6 +60,53 @@ public class TransaksiController {
             view.setRiwayat(dao.getRiwayat(BATAS_RIWAYAT));
         } catch (SQLException ex) {
             view.tampilError("Gagal memuat riwayat transaksi: " + ex.getMessage());
+        }
+    }
+
+    private void daftarPelangganBaru() {
+        String[] data = view.inputDataPelangganBaru();
+        if (data == null) {
+            return;
+        }
+
+        String nama = data[0].trim();
+        String noHp = data[1].trim();
+        String alamat = data[2].trim();
+        if (nama.isEmpty() || noHp.isEmpty() || alamat.isEmpty()) {
+            view.tampilPesan("Nama, nomor HP, dan alamat harus diisi.");
+            return;
+        }
+
+        try {
+            Pelanggan pelanggan = dao.cariPelangganByNoHp(noHp);
+            if (pelanggan != null) {
+                view.pilihPelanggan(pelanggan);
+                view.tampilPesan("Nomor HP sudah terdaftar. Pelanggan tersebut dipilih.");
+                return;
+            }
+            pelanggan = dao.simpanPelanggan(nama, noHp, alamat);
+            view.tambahPelanggan(pelanggan);
+            view.tampilPesan("Pelanggan berhasil didaftarkan.");
+        } catch (SQLException ex) {
+            view.tampilError("Gagal mendaftarkan pelanggan: " + ex.getMessage());
+        }
+    }
+
+    private void cariPelanggan() {
+        String noHp = view.getNoHpDicari().trim();
+        if (noHp.isEmpty()) {
+            view.tampilPesan("Masukkan nomor HP pelanggan.");
+            return;
+        }
+        try {
+            Pelanggan pelanggan = dao.cariPelangganByNoHp(noHp);
+            if (pelanggan == null) {
+                view.tampilPesan("Pelanggan tidak ditemukan. Daftarkan sebagai pelanggan baru.");
+                return;
+            }
+            view.pilihPelanggan(pelanggan);
+        } catch (SQLException ex) {
+            view.tampilError("Gagal mencari pelanggan: " + ex.getMessage());
         }
     }
 

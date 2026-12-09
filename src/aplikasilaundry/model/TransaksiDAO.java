@@ -28,6 +28,38 @@ public class TransaksiDAO {
         return hasil;
     }
 
+    public Pelanggan cariPelangganByNoHp(String noHp) throws SQLException {
+        String sql = "SELECT id_pelanggan, nama, no_hp FROM pelanggan WHERE no_hp = ?";
+        try (Connection c = Koneksi.getKoneksi();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, noHp);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+                return new Pelanggan(rs.getInt("id_pelanggan"),
+                        rs.getString("nama"), rs.getString("no_hp"));
+            }
+        }
+    }
+
+    public Pelanggan simpanPelanggan(String nama, String noHp, String alamat) throws SQLException {
+        String sql = "INSERT INTO pelanggan (nama, no_hp, alamat) VALUES (?,?,?)";
+        try (Connection c = Koneksi.getKoneksi();
+             PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setString(1, nama);
+            ps.setString(2, noHp);
+            ps.setString(3, alamat);
+            ps.executeUpdate();
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                if (!keys.next()) {
+                    throw new SQLException("ID pelanggan baru tidak ditemukan.");
+                }
+                return new Pelanggan(keys.getInt(1), nama, noHp);
+            }
+        }
+    }
+
     public List<JenisCucian> getJenisAktif() throws SQLException {
         List<JenisCucian> hasil = new ArrayList<>();
         String sql = "SELECT id_jenis, nama_jenis, harga_per_kg FROM jenis_cucian "
