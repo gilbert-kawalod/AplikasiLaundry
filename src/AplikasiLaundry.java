@@ -3,18 +3,17 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Main.java to edit this template
  */
 
+import aplikasilaundry.controller.LoginController;
+import aplikasilaundry.view.LoginFrame;
+import javax.swing.SwingUtilities;
 
-/**
- *
- * @author kawal
- */
 public class AplikasiLaundry {
-
-    /**
-     * @param args the command line arguments
-     */
     public static void main(String[] args) {
-        // TODO code application logic here
+        SwingUtilities.invokeLater(() -> {
+            LoginFrame login = new LoginFrame();
+            new LoginController(login);
+            login.setLocationRelativeTo(null);
+            login.setVisible(true);
+        });
     }
-    
 }
